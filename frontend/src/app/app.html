@@ -1,0 +1,96 @@
+<div class="contenedor-principal">
+  <header class="encabezado">
+    <h1>✝️ Cronología de la Cristología</h1>
+    <p>Armonía Evangélica Interactiva: Sincronización de Mateo, Marcos, Lucas y Juan</p>
+  </header>
+
+  <!-- Panel de Filtros -->
+  <section class="panel-filtros">
+    <input
+      type="text"
+      placeholder="🔍 Buscar evento o concepto teológico..."
+      [(ngModel)]="filtroBusqueda"
+      (input)="cargarEventos()"
+    />
+
+    <select [(ngModel)]="filtroEtapa" (change)="cargarEventos()">
+      <option value="">Todas las etapas</option>
+      <option *ngFor="let etapa of opcionesFiltro.etapas" [value]="etapa">{{ etapa }}</option>
+    </select>
+
+    <select [(ngModel)]="filtroRegion" (change)="cargarEventos()">
+      <option value="">Todas las regiones</option>
+      <option *ngFor="let region of opcionesFiltro.regiones" [value]="region">{{ region }}</option>
+    </select>
+
+    <select [(ngModel)]="filtroPersonaje" (change)="cargarEventos()">
+      <option value="">Todos los testigos</option>
+      <option *ngFor="let p of opcionesFiltro.personajes" [value]="p">{{ p }}</option>
+    </select>
+
+    <button class="btn-limpiar" (click)="limpiarFiltros()">Limpiar</button>
+  </section>
+
+  <!-- Línea de Tiempo -->
+  <main class="timeline" *ngIf="!cargando; else cargandoTpl">
+    <div *ngIf="eventos.length === 0" class="sin-resultados">
+      No se encontraron eventos con esos filtros.
+    </div>
+
+    <article class="evento-card" *ngFor="let ev of eventos" (click)="seleccionarEvento(ev)">
+      <div class="badge-orden">#{{ ev.orden_cronologico }}</div>
+      <div class="evento-meta">
+        <span class="tag etapa">{{ ev.etapa_ministerio }}</span>
+        <span class="tag fecha">{{ ev.fecha_aproximada }}</span>
+        <span class="tag lugar">📍 {{ ev.nombre_lugar }} ({{ ev.region }})</span>
+      </div>
+      <h2>{{ ev.titulo }}</h2>
+      <p class="resumen-teo"><strong>Enfoque Cristológico:</strong> {{ ev.resumen_cristologico }}</p>
+
+      <div class="evangelios-pills">
+        <span
+          *ngFor="let e of evangelistas"
+          class="pill"
+          [class.activo]="obtenerPasajePorEvangelista(ev, e)"
+        >
+          {{ e }}: {{ obtenerPasajePorEvangelista(ev, e)?.cita || '—' }}
+        </span>
+      </div>
+    </article>
+  </main>
+
+  <ng-template #cargandoTpl>
+    <p class="cargando">Cargando cronología desde PostgreSQL...</p>
+  </ng-template>
+
+  <!-- Modal Comparador de los 4 Evangelios -->
+  <div class="modal-fondo" *ngIf="eventoSeleccionado" (click)="cerrarModal()">
+    <div class="modal-contenido" (click)="$event.stopPropagation()">
+      <button class="btn-cerrar" (click)="cerrarModal()">✕</button>
+      <span class="tag etapa">{{ eventoSeleccionado.etapa_ministerio }} • {{ eventoSeleccionado.fecha_aproximada }}</span>
+      <h2>{{ eventoSeleccionado.titulo }}</h2>
+      <p class="modal-teo">{{ eventoSeleccionado.resumen_cristologico }}</p>
+
+      <h3>📖 Armonía de los Cuatro Evangelios</h3>
+      <div class="grid-evangelios">
+        <div class="col-evangelio" *ngFor="let e of evangelistas">
+          <h4>{{ e }}</h4>
+          <ng-container *ngIf="obtenerPasajePorEvangelista(eventoSeleccionado, e) as pasaje; else noRelata">
+            <span class="cita">{{ pasaje.cita }}</span>
+            <p>{{ pasaje.texto_resumen }}</p>
+          </ng-container>
+          <ng-template #noRelata>
+            <p class="vacio">No registrado directamente en este Evangelio.</p>
+          </ng-template>
+        </div>
+      </div>
+
+      <h3>👥 Testigos y Participantes</h3>
+      <div class="lista-testigos">
+        <span class="testigo-chip" *ngFor="let t of eventoSeleccionado.testigos">
+          {{ t.nombre }} <em>({{ t.participacion }})</em>
+        </span>
+      </div>
+    </div>
+  </div>
+</div>

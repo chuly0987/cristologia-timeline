@@ -1,0 +1,249 @@
+:host {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  display: block;
+  background-color: #0f172a;
+  color: #f8fafc;
+  min-height: 100vh;
+}
+
+.contenedor-principal {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.encabezado {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.encabezado h1 {
+  font-size: 2.2rem;
+  color: #fbbf24;
+  margin-bottom: 0.4rem;
+}
+
+.encabezado p {
+  color: #94a3b8;
+}
+
+.panel-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  background: #1e293b;
+  padding: 1rem;
+  border-radius: 12px;
+  margin-bottom: 2rem;
+}
+
+.panel-filtros input,
+.panel-filtros select {
+  flex: 1;
+  min-width: 180px;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+.btn-limpiar {
+  padding: 0.6rem 1.2rem;
+  background: #334155;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.btn-limpiar:hover {
+  background: #475569;
+}
+
+.timeline {
+  border-left: 3px solid #fbbf24;
+  padding-left: 1.5rem;
+  margin-left: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.evento-card {
+  position: relative;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 1.25rem;
+  cursor: pointer;
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.evento-card:hover {
+  transform: translateX(6px);
+  border-color: #fbbf24;
+}
+
+.badge-orden {
+  position: absolute;
+  left: -2.45rem;
+  top: 1.2rem;
+  background: #fbbf24;
+  color: #0f172a;
+  font-weight: bold;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+}
+
+.evento-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.tag {
+  font-size: 0.78rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #334155;
+}
+
+.tag.etapa {
+  background: #1d4ed8;
+}
+
+.evento-card h2 {
+  margin: 0.3rem 0 0.6rem;
+  color: #f1f5f9;
+}
+
+.resumen-teo {
+  color: #cbd5e1;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.evangelios-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.pill {
+  font-size: 0.8rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #64748b;
+  border: 1px solid #1e293b;
+}
+
+.pill.activo {
+  color: #fbbf24;
+  border-color: #fbbf2466;
+}
+
+/* Modal */
+.modal-fondo {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 50;
+}
+
+.modal-contenido {
+  background: #1e293b;
+  border: 1px solid #475569;
+  border-radius: 16px;
+  max-width: 950px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1.8rem;
+  position: relative;
+}
+
+.btn-cerrar {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  background: #334155;
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+}
+
+.modal-teo {
+  background: #0f172a;
+  padding: 1rem;
+  border-left: 4px solid #fbbf24;
+  border-radius: 6px;
+  margin: 1rem 0 1.5rem;
+}
+
+.grid-evangelios {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.col-evangelio {
+  background: #0f172a;
+  padding: 1rem;
+  border-radius: 10px;
+  border: 1px solid #334155;
+}
+
+.col-evangelio h4 {
+  color: #fbbf24;
+  margin: 0 0 0.4rem;
+}
+
+.cita {
+  display: inline-block;
+  font-size: 0.82rem;
+  font-weight: bold;
+  color: #38bdf8;
+  margin-bottom: 0.5rem;
+}
+
+.vacio {
+  color: #64748b;
+  font-style: italic;
+  font-size: 0.88rem;
+}
+
+.lista-testigos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.testigo-chip {
+  background: #334155;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.cargando, .sin-resultados {
+  text-align: center;
+  color: #94a3b8;
+  padding: 2rem;
+}
