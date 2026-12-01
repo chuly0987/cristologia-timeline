@@ -1,0 +1,1169 @@
+﻿
+==================== ARCHIVO: README.md ====================
+# cristologia-timeline
+Linea de tiempo interactiva de la vida de Cristo con armonia evangelica
+
+iniciar proyectos
+------------------
+
+cd backend
+npx nodemon index.js
+
+cd frontend
+npm start
+
+------------------
+==================== ARCHIVO: backend\db.js ====================
+const { Pool } = require('pg');
+require('dotenv').config();
+
+const pool = new Pool({
+  user: process.env.DB_USER,
+  host: process.env.DB_HOST,
+  database: process.env.DB_NAME,
+  password: process.env.DB_PASSWORD,
+  port: process.env.DB_PORT,
+});
+
+pool.on('connect', () => {
+  console.log('âœ… Conectado exitosamente a PostgreSQL (cristologia_db)');
+});
+
+module.exports = pool;
+
+==================== ARCHIVO: backend\index.js ====================
+const express = require('express');
+const cors = require('cors');
+const pool = require('./db');
+require('dotenv').config();
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Middlewares
+app.use(cors());
+app.use(express.json());
+
+// Ruta de prueba rÃ¡pida
+app.get('/', (req, res) => {
+  res.json({ mensaje: 'API de CronologÃ­a CristolÃ³gica funcionando correctamente ðŸš€' });
+});
+
+// 1. Obtener todos los eventos con sus ubicaciones, pasajes de los 4 evangelios y testigos (con filtros opcionales)
+app.get('/api/eventos', async (req, res) => {
+  try {
+    const { etapa, region, personaje, busqueda } = req.query;
+
+    let query = `
+      SELECT 
+        e.id,
+        e.orden_cronologico,
+        e.titulo,
+        e.etapa_ministerio,
+        e.fecha_aproximada,
+        e.tipo_evento,
+        e.resumen_cristologico,
+        u.nombre_lugar,
+        u.region,
+        u.latitud,
+        u.longitud,
+        COALESCE(
+          (SELECT json_agg(json_build_object(
+            'evangelista', pb.evangelista,
+            'cita', pb.cita,
+            'texto_resumen', pb.texto_resumen
+          ) ORDER BY CASE pb.evangelista 
+            WHEN 'Mateo' THEN 1 
+            WHEN 'Marcos' THEN 2 
+            WHEN 'Lucas' THEN 3 
+            WHEN 'Juan' THEN 4 
+          END)
+          FROM pasajes_biblicos pb WHERE pb.evento_id = e.id), '[]'
+        ) AS pasajes,
+        COALESCE(
+          (SELECT json_agg(json_build_object(
+            'id', p.id,
+            'nombre', p.nombre,
+            'rol', p.rol_o_grupo,
+            'participacion', ep.tipo_participacion
+          ))
+          FROM evento_personaje ep
+          JOIN personajes p ON ep.personaje_id = p.id
+          WHERE ep.evento_id = e.id), '[]'
+        ) AS testigos
+      FROM eventos e
+      LEFT JOIN ubicaciones u ON e.ubicacion_id = u.id
+      WHERE 1=1
+    `;
+
+    const params = [];
+
+    if (etapa) {
+      params.push(etapa);
+      query += ` AND e.etapa_ministerio = $${params.length}`;
+    }
+
+    if (region) {
+      params.push(region);
+      query += ` AND u.region = $${params.length}`;
+    }
+
+    if (personaje) {
+      params.push(personaje);
+      query += ` AND EXISTS (
+        SELECT 1 FROM evento_personaje ep2 
+        JOIN personajes p2 ON ep2.personaje_id = p2.id 
+        WHERE ep2.evento_id = e.id AND p2.nombre = $${params.length}
+      )`;
+    }
+
+    if (busqueda) {
+      params.push(`%${busqueda}%`);
+      query += ` AND (e.titulo ILIKE $${params.length} OR e.resumen_cristologico ILIKE $${params.length})`;
+    }
+
+    query += ` ORDER BY e.orden_cronologico ASC;`;
+
+    const result = await pool.query(query, params);
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error al obtener eventos:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+});
+
+// 2. Obtener listas Ãºnicas para llenar los selectores de filtros en Angular
+app.get('/api/filtros', async (req, res) => {
+  try {
+    const etapas = await pool.query('SELECT DISTINCT etapa_ministerio FROM eventos ORDER BY etapa_ministerio');
+    const regiones = await pool.query('SELECT DISTINCT region FROM ubicaciones ORDER BY region');
+    const personajes = await pool.query('SELECT DISTINCT nombre FROM personajes ORDER BY nombre');
+
+    res.json({
+      etapas: etapas.rows.map(r => r.etapa_ministerio),
+      regiones: regiones.rows.map(r => r.region),
+      personajes: personajes.rows.map(r => r.nombre)
+    });
+  } catch (error) {
+    console.error('Error al obtener filtros:', error);
+    res.status(500).json({ error: 'Error al cargar opciones de filtro' });
+  }
+});
+
+app.listen(PORT, () => {
+  console.log(`ðŸš€ Servidor Backend corriendo en http://localhost:${PORT}`);
+});
+
+==================== ARCHIVO: backend\package.json ====================
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
+
+
+==================== ARCHIVO: database\10_historias_ampliacion.sql ====================
+
+
+==================== ARCHIVO: database\20_historias_seed.sql ====================
+BEGIN;
+
+-- 1. Reordenar cronolÃ³gicamente los 5 eventos existentes para intercalar los 20 nuevos
+-- Usamos nÃºmeros negativos temporalmente para evitar conflicto con la restricciÃ³n UNIQUE de orden_cronologico
+UPDATE eventos SET orden_cronologico = -2  WHERE titulo = 'Nacimiento de JesÃºs';
+UPDATE eventos SET orden_cronologico = -5  WHERE titulo = 'Bautismo de JesÃºs en el JordÃ¡n';
+UPDATE eventos SET orden_cronologico = -7  WHERE titulo = 'Las Bodas de CanÃ¡';
+UPDATE eventos SET orden_cronologico = -13 WHERE titulo = 'AlimentaciÃ³n de los Cinco Mil';
+UPDATE eventos SET orden_cronologico = -19 WHERE titulo = 'La Ãšltima Cena e InstituciÃ³n de la EucaristÃ­a';
+
+UPDATE eventos SET orden_cronologico = ABS(orden_cronologico) WHERE orden_cronologico < 0;
+
+-- 2. Insertar las nuevas ubicaciones geogrÃ¡ficas de Tierra Santa
+INSERT INTO ubicaciones (nombre_lugar, region, latitud, longitud) VALUES
+('Nazaret', 'Galilea', 32.7019, 35.3035),
+('Templo de JerusalÃ©n', 'Judea', 31.7781, 35.2354),
+('Desierto de Judea', 'Judea', 31.8333, 35.3667),
+('Mar de Galilea / CafarnaÃºm', 'Galilea', 32.8803, 35.5753),
+('Sicar (Pozo de Jacob)', 'Samaria', 32.2134, 35.2852),
+('Monte de las Bienaventuranzas', 'Galilea', 32.8808, 35.5558),
+('Cesarea de Filipo', 'Iturea / Norte', 33.2481, 35.6939),
+('Monte Tabor', 'Galilea', 32.6872, 35.3903),
+('Betania', 'Judea', 31.7714, 35.2614),
+('GetsemanÃ­ (Monte de los Olivos)', 'Judea', 31.7794, 35.2397),
+('GÃ³lgota / Calvario (JerusalÃ©n)', 'Judea', 31.7785, 35.2296),
+('Camino a EmaÃºs / CenÃ¡culo', 'Judea', 31.8000, 35.1500);
+
+-- 3. Insertar las 20 historias nuevas en orden cronolÃ³gico exacto (del #1 al #25)
+INSERT INTO eventos (orden_cronologico, titulo, etapa_ministerio, fecha_aproximada, tipo_evento, resumen_cristologico, ubicacion_id) VALUES
+(1, 'La AnunciaciÃ³n a MarÃ­a', 'Infancia', '5 a.C.', 'EncarnaciÃ³n', 'RevelaciÃ³n de la concepciÃ³n virginal por obra del EspÃ­ritu Santo; JesÃºs es anunciado como Hijo del AltÃ­simo y heredero eterno del trono de David.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Nazaret' LIMIT 1)),
+(3, 'PresentaciÃ³n de JesÃºs en el Templo y ProfecÃ­a de SimeÃ³n', 'Infancia', '4 a.C.', 'ProfecÃ­a cumplida', 'ConsagraciÃ³n del primogÃ©nito al Padre; SimeÃ³n lo proclama Luz de las naciones y signo de contradicciÃ³n cuyo sacrificio redentor atravesarÃ¡ el alma de MarÃ­a.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Templo de JerusalÃ©n' LIMIT 1)),
+(4, 'El NiÃ±o JesÃºs perdido y hallado en el Templo', 'Infancia', '8 d.C.', 'SabidurÃ­a / FiliaciÃ³n', 'Primera autoconciencia explÃ­cita de su filiaciÃ³n divina: JesÃºs declara que debe ocuparse en los asuntos de su Padre celestial.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Templo de JerusalÃ©n' LIMIT 1)),
+(6, 'Las Tentaciones de JesÃºs en el Desierto', 'PreparaciÃ³n', '27 d.C.', 'Victoria MesiÃ¡nica', 'Cristo actÃºa como el Nuevo AdÃ¡n y Nuevo Israel, venciendo las tentaciones de poder y mesianismo terrenal mediante la obediencia fiel a la Palabra de Dios.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Desierto de Judea' LIMIT 1)),
+(8, 'Llamado de los Primeros DiscÃ­pulos', 'Primer AÃ±o (Inicio)', '27 d.C.', 'VocaciÃ³n / Reino', 'Con autoridad soberana, JesÃºs convoca a pescadores de Galilea para convertirlos en pescadores de hombres y fundamentos de su Iglesia.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Mar de Galilea / CafarnaÃºm' LIMIT 1)),
+(9, 'El DiÃ¡logo Nocturno con Nicodemo', 'Primer AÃ±o (Inicio)', '27 d.C.', 'EnseÃ±anza', 'RevelaciÃ³n del nuevo nacimiento del agua y del EspÃ­ritu, y del amor salvÃ­fico del Padre que entrega a su Hijo UnigÃ©nito para la vida eterna.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Templo de JerusalÃ©n' LIMIT 1)),
+(10, 'JesÃºs y la Mujer Samaritana en el Pozo de Jacob', 'Primer AÃ±o (Inicio)', '27 d.C.', 'RevelaciÃ³n MesiÃ¡nica', 'Superando barreras histÃ³ricas y religiosas, JesÃºs se revela abiertamente como el MesÃ­as y fuente de Agua Viva que inaugura el culto en EspÃ­ritu y verdad.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Sicar (Pozo de Jacob)' LIMIT 1)),
+(11, 'El SermÃ³n de la MontaÃ±a (Las Bienaventuranzas)', 'Segundo AÃ±o (Popularidad)', '28 d.C.', 'EnseÃ±anza', 'Cristo se presenta como el Nuevo MoisÃ©s que no abole la Ley, sino que la lleva a su plenitud con autoridad divina propia ("Pero yo os digo...").', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Monte de las Bienaventuranzas' LIMIT 1)),
+(12, 'La Tempestad Calmada', 'Segundo AÃ±o (Popularidad)', '28 d.C.', 'Milagro', 'Al reprender el viento y el mar, JesÃºs ejerce el dominio absoluto sobre las fuerzas de la naturaleza, atributo exclusivo de YahvÃ© en el Antiguo Testamento.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Mar de Galilea / CafarnaÃºm' LIMIT 1)),
+(14, 'CuraciÃ³n del ParalÃ­tico bajado por el techo', 'Segundo AÃ±o (Popularidad)', '28 d.C.', 'Milagro', 'JesÃºs reivindica la potestad divina de perdonar pecados en la tierra y la demuestra ante los escribas devolviendo la movilidad al paralÃ­tico.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Mar de Galilea / CafarnaÃºm' LIMIT 1)),
+(15, 'La ConfesiÃ³n de Pedro en Cesarea de Filipo', 'Tercer AÃ±o (OposiciÃ³n)', '29 d.C.', 'RevelaciÃ³n MesiÃ¡nica', 'Punto culminante de la fe apostÃ³lica: SimÃ³n Pedro reconoce la identidad profunda de JesÃºs proclamando: "TÃº eres el Cristo, el Hijo del Dios vivo".', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Cesarea de Filipo' LIMIT 1)),
+(16, 'La TransfiguraciÃ³n en el Monte', 'Tercer AÃ±o (OposiciÃ³n)', '29 d.C.', 'TeofanÃ­a', 'ManifestaciÃ³n anticipada de su gloria divina; MoisÃ©s (la Ley) y ElÃ­as (los Profetas) dan testimonio de Ã‰l mientras el Padre ordena escucharlo.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Monte Tabor' LIMIT 1)),
+(17, 'La ResurrecciÃ³n de LÃ¡zaro', 'Tercer AÃ±o (OposiciÃ³n)', '30 d.C.', 'Milagro', 'Ante la muerte de su amigo, JesÃºs manifiesta su compasiÃ³n humana y su poder divino revelÃ¡ndose como "La ResurrecciÃ³n y la Vida", preludio de su propia Pascua.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Betania' LIMIT 1)),
+(18, 'Entrada Triunfal en JerusalÃ©n (Domingo de Ramos)', 'Semana Santa', '30 d.C.', 'ProfecÃ­a cumplida', 'Cumplimiento de ZacarÃ­as 9:9: JesÃºs entra a la Ciudad Santa aclamado como Hijo de David y Rey pacÃ­fico y humilde.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Templo de JerusalÃ©n' LIMIT 1)),
+(20, 'La OraciÃ³n y AgonÃ­a en GetsemanÃ­', 'Semana Santa', '30 d.C.', 'PasiÃ³n', 'Profunda manifestaciÃ³n de su verdadera humanidad y angustia ante el pecado del mundo, sellada con su obediencia filial: "No se haga mi voluntad, sino la tuya".', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'GetsemanÃ­ (Monte de los Olivos)' LIMIT 1)),
+(21, 'El Juicio ante el SanedrÃ­n y Poncio Pilato', 'Semana Santa', '30 d.C.', 'PasiÃ³n', 'JesÃºs afirma bajo juramento su identidad como MesÃ­as e Hijo de Dios ante el sumo sacerdote, y declara ante Pilato que su Reino no es de este mundo.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Templo de JerusalÃ©n' LIMIT 1)),
+(22, 'La CrucifixiÃ³n y Muerte en el GÃ³lgota', 'Semana Santa', '30 d.C.', 'Sacrificio / Alianza', 'Sacrificio redentor en la cruz donde Cristo entrega su vida por la salvaciÃ³n de todos, perdonando a sus verdugos y suscitando la fe del centuriÃ³n romano.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'GÃ³lgota / Calvario (JerusalÃ©n)' LIMIT 1)),
+(23, 'La ResurrecciÃ³n y el Sepulcro VacÃ­o', 'ResurrecciÃ³n y Gloria', '30 d.C.', 'ResurrecciÃ³n', 'Piedra angular de la fe cristiana: Cristo vence definitivamente al pecado y a la muerte resucitando glorioso al tercer dÃ­a.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'GÃ³lgota / Calvario (JerusalÃ©n)' LIMIT 1)),
+(24, 'Los DiscÃ­pulos de EmaÃºs y ApariciÃ³n a TomÃ¡s', 'ResurrecciÃ³n y Gloria', '30 d.C.', 'ResurrecciÃ³n', 'El Resucitado ilumina el sentido cristolÃ³gico de todas las Escrituras en la fracciÃ³n del pan y recibe la confesiÃ³n suprema de TomÃ¡s: "Â¡SeÃ±or mÃ­o y Dios mÃ­o!".', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Camino a EmaÃºs / CenÃ¡culo' LIMIT 1)),
+(25, 'La Gran ComisiÃ³n y la AscensiÃ³n al Cielo', 'ResurrecciÃ³n y Gloria', '30 d.C.', 'GlorificaciÃ³n', 'Con autoridad plena en el cielo y en la tierra, Cristo envÃ­a a sus discÃ­pulos a bautizar a todas las naciones y es exaltado a la derecha del Padre.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'GetsemanÃ­ (Monte de los Olivos)' LIMIT 1));
+
+-- 4. Insertar los pasajes paralelos de los 4 Evangelios para cada una de las 20 historias
+INSERT INTO pasajes_biblicos (evento_id, evangelista, cita, texto_resumen) VALUES
+-- #1 AnunciaciÃ³n
+((SELECT id FROM eventos WHERE orden_cronologico = 1), 'Lucas', 'Lc 1:26-38', 'El Ã¡ngel Gabriel anuncia a MarÃ­a en Nazaret que concebirÃ¡ por el EspÃ­ritu Santo al Hijo del AltÃ­simo.'),
+-- #3 PresentaciÃ³n en el Templo
+((SELECT id FROM eventos WHERE orden_cronologico = 3), 'Lucas', 'Lc 2:22-38', 'SimeÃ³n toma al NiÃ±o en brazos, bendice a Dios por ver al Salvador y profetiza una espada para MarÃ­a.'),
+-- #4 NiÃ±o JesÃºs en el Templo
+((SELECT id FROM eventos WHERE orden_cronologico = 4), 'Lucas', 'Lc 2:41-52', 'A los doce aÃ±os dialoga con los maestros en el Templo y responde que debe estar en la casa de su Padre.'),
+-- #6 Tentaciones en el Desierto
+((SELECT id FROM eventos WHERE orden_cronologico = 6), 'Mateo', 'Mt 4:1-11', 'Tras ayunar cuarenta dÃ­as, JesÃºs rechaza tres tentaciones del diablo citando el Deuteronomio.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 6), 'Marcos', 'Mc 1:12-13', 'El EspÃ­ritu lo impulsa al desierto durante cuarenta dÃ­as, vivÃ­a entre fieras y los Ã¡ngeles le servÃ­an.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 6), 'Lucas', 'Lc 4:1-13', 'Lleno del EspÃ­ritu Santo, vence las tentaciones en el desierto antes de regresar en su poder a Galilea.'),
+-- #8 Llamado de los Primeros DiscÃ­pulos
+((SELECT id FROM eventos WHERE orden_cronologico = 8), 'Mateo', 'Mt 4:18-22', 'Llama a SimÃ³n Pedro, AndrÃ©s, Santiago y Juan junto al mar de Galilea; dejan las redes al instante.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 8), 'Marcos', 'Mc 1:16-20', 'JesÃºs los llama a seguirlo para hacerlos pescadores de hombres en Galilea.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 8), 'Lucas', 'Lc 5:1-11', 'Tras la pesca milagrosa, Pedro cae de rodillas y JesÃºs le anuncia que pescarÃ¡ hombres.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 8), 'Juan', 'Jn 1:35-51', 'Primer encuentro junto al JordÃ¡n: AndrÃ©s lleva a SimÃ³n Pedro ante el MesÃ­as, y se suman Felipe y Natanael.'),
+-- #9 DiÃ¡logo con Nicodemo
+((SELECT id FROM eventos WHERE orden_cronologico = 9), 'Juan', 'Jn 3:1-21', 'JesÃºs enseÃ±a a Nicodemo sobre nacer de nuevo y anuncia que tanto amÃ³ Dios al mundo que dio a su Hijo.'),
+-- #10 Mujer Samaritana
+((SELECT id FROM eventos WHERE orden_cronologico = 10), 'Juan', 'Jn 4:1-42', 'En el pozo de Sicar promete agua viva y declara abiertamente: "Yo soy, el que habla contigo".'),
+-- #11 SermÃ³n de la MontaÃ±a
+((SELECT id FROM eventos WHERE orden_cronologico = 11), 'Mateo', 'Mt 5:1-7:29', 'Proclama las Bienaventuranzas y enseÃ±a con autoridad divina superior a la de los escribas.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 11), 'Lucas', 'Lc 6:20-49', 'SermÃ³n en el llano con las bienaventuranzas, el amor a los enemigos y la parÃ¡bola de los dos cimientos.'),
+-- #12 Tempestad Calmada
+((SELECT id FROM eventos WHERE orden_cronologico = 12), 'Mateo', 'Mt 8:23-27', 'JesÃºs despierta en la barca, reprende los vientos y el mar, y sobreviene una gran bonanza.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 12), 'Marcos', 'Mc 4:35-41', 'Ordena al mar: "Â¡Calla, enmudece!", y los discÃ­pulos se preguntan quiÃ©n es este a quien obedecen viento y mar.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 12), 'Lucas', 'Lc 8:22-25', 'Calma la furia del agua con su palabra y cuestiona la fe de sus discÃ­pulos.'),
+-- #14 CuraciÃ³n del ParalÃ­tico
+((SELECT id FROM eventos WHERE orden_cronologico = 14), 'Mateo', 'Mt 9:1-8', 'Perdona primero los pecados del paralÃ­tico y luego le ordena levantarse y andar.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 14), 'Marcos', 'Mc 2:1-12', 'Descubren el techo en CafarnaÃºm; JesÃºs demuestra que el Hijo del Hombre tiene poder para perdonar pecados.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 14), 'Lucas', 'Lc 5:17-26', 'Ante fariseos y doctores de la Ley, sana al paralÃ­tico bajado por las tejas y todos glorifican a Dios.'),
+-- #15 ConfesiÃ³n de Pedro
+((SELECT id FROM eventos WHERE orden_cronologico = 15), 'Mateo', 'Mt 16:13-20', 'Pedro confiesa: "TÃº eres el Cristo, el Hijo del Dios vivo", y JesÃºs le entrega las llaves del Reino.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 15), 'Marcos', 'Mc 8:27-30', 'En las aldeas de Cesarea de Filipo, Pedro responde en nombre de todos: "TÃº eres el Cristo".'),
+((SELECT id FROM eventos WHERE orden_cronologico = 15), 'Lucas', 'Lc 9:18-21', 'Mientras oraba aparte, pregunta quiÃ©n dice la gente que es Ã‰l, y Pedro lo confiesa como el Cristo de Dios.'),
+-- #16 TransfiguraciÃ³n
+((SELECT id FROM eventos WHERE orden_cronologico = 16), 'Mateo', 'Mt 17:1-9', 'Su rostro resplandece como el sol ante Pedro, Santiago y Juan; la voz del Padre ordena escucharlo.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 16), 'Marcos', 'Mc 9:2-10', 'Sus vestiduras se vuelven resplandecientes y conversa con ElÃ­as y MoisÃ©s en el monte alto.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 16), 'Lucas', 'Lc 9:28-36', 'Mientras oraba cambia el aspecto de su rostro y hablan de su partida (Ã©xodo) que iba a cumplir en JerusalÃ©n.'),
+-- #17 ResurrecciÃ³n de LÃ¡zaro
+((SELECT id FROM eventos WHERE orden_cronologico = 17), 'Juan', 'Jn 11:1-44', 'JesÃºs llora ante la tumba, declara "Yo soy la ResurrecciÃ³n y la Vida" y llama a LÃ¡zaro fuera del sepulcro.'),
+-- #18 Entrada Triunfal en JerusalÃ©n
+((SELECT id FROM eventos WHERE orden_cronologico = 18), 'Mateo', 'Mt 21:1-11', 'Entra montado en un pollino cumpliendo la profecÃ­a; la multitud aclama "Â¡Hosanna al Hijo de David!".'),
+((SELECT id FROM eventos WHERE orden_cronologico = 18), 'Marcos', 'Mc 11:1-11', 'Tienden mantos y ramas en el camino bendiciendo el Reino que viene de nuestro padre David.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 18), 'Lucas', 'Lc 19:28-44', 'Al acercarse a JerusalÃ©n los discÃ­pulos alaban a Dios a grandes voces y JesÃºs llora por la ciudad.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 18), 'Juan', 'Jn 12:12-19', 'La multitud sale a recibirlo con ramas de palma tras oÃ­r que habÃ­a resucitado a LÃ¡zaro.'),
+-- #20 OraciÃ³n en GetsemanÃ­
+((SELECT id FROM eventos WHERE orden_cronologico = 20), 'Mateo', 'Mt 26:36-46', 'Siente tristeza y angustia mortal, ora tres veces pidiendo que pase el cÃ¡liz pero aceptando la voluntad del Padre.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 20), 'Marcos', 'Mc 14:32-42', 'Invoca a Dios como "Â¡AbbÃ¡, Padre!" en profunda agonÃ­a antes de ser entregado en manos de pecadores.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 20), 'Lucas', 'Lc 22:39-46', 'Un Ã¡ngel del cielo lo conforta mientras su sudor se vuelve como grandes gotas de sangre.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 20), 'Juan', 'Jn 18:1', 'Cruza el torrente CedrÃ³n con sus discÃ­pulos para entrar en el huerto donde serÃ¡ arrestado.'),
+-- #21 Juicio ante SanedrÃ­n y Pilato
+((SELECT id FROM eventos WHERE orden_cronologico = 21), 'Mateo', 'Mt 26:57-27:26', 'Declara ante CaifÃ¡s que verÃ¡n al Hijo del Hombre sentado a la diestra del Poder; Pilato se lava las manos.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 21), 'Marcos', 'Mc 14:53-15:15', 'Responde "Yo soy" a la pregunta de si es el MesÃ­as, el Hijo del Bendito; Pilato entrega a BarrabÃ¡s.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 21), 'Lucas', 'Lc 22:66-23:25', 'Es interrogado por el SanedrÃ­n, Pilato y Herodes Antipas, quienes no hallan delito en Ã‰l.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 21), 'Juan', 'Jn 18:12-19:16', 'DiÃ¡logo profundo con Pilato sobre la Verdad y la naturaleza espiritual de su Reino.'),
+-- #22 CrucifixiÃ³n y Muerte
+((SELECT id FROM eventos WHERE orden_cronologico = 22), 'Mateo', 'Mt 27:32-56', 'Clama desde la cruz, expira, se rasga el velo del Templo y el centuriÃ³n confiesa: "Verdaderamente este era Hijo de Dios".'),
+((SELECT id FROM eventos WHERE orden_cronologico = 22), 'Marcos', 'Mc 15:21-41', 'Crucificado a la hora tercera; al verlo expirar asÃ­, el centuriÃ³n reconoce su filiaciÃ³n divina.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 22), 'Lucas', 'Lc 23:26-49', 'Perdona a quienes lo crucifican, promete el ParaÃ­so al buen ladrÃ³n y encomienda su espÃ­ritu al Padre.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 22), 'Juan', 'Jn 19:17-37', 'ConfÃ­a a su Madre al discÃ­pulo amado, proclama "Todo estÃ¡ cumplido" y de su costado brota sangre y agua.'),
+-- #23 ResurrecciÃ³n y Sepulcro VacÃ­o
+((SELECT id FROM eventos WHERE orden_cronologico = 23), 'Mateo', 'Mt 28:1-10', 'Un Ã¡ngel remueve la piedra y JesÃºs resucitado sale al encuentro de las mujeres diciÃ©ndoles "Â¡Alegraos!".'),
+((SELECT id FROM eventos WHERE orden_cronologico = 23), 'Marcos', 'Mc 16:1-8', 'El joven vestido de blanco anuncia en el sepulcro: "Ha resucitado, no estÃ¡ aquÃ­".'),
+((SELECT id FROM eventos WHERE orden_cronologico = 23), 'Lucas', 'Lc 24:1-12', 'Dos varones con vestiduras resplandecientes recuerdan su promesa; Pedro corre y halla solo los lienzos.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 23), 'Juan', 'Jn 20:1-18', 'Pedro y el discÃ­pulo amado ven los lienzos doblados; JesÃºs llama por su nombre a MarÃ­a Magdalena.'),
+-- #24 EmaÃºs y TomÃ¡s
+((SELECT id FROM eventos WHERE orden_cronologico = 24), 'Lucas', 'Lc 24:13-35', 'Camina con CleofÃ¡s y otro discÃ­pulo hacia EmaÃºs, explica las Escrituras y lo reconocen al partir el pan.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 24), 'Juan', 'Jn 20:24-29', 'Ocho dÃ­as despuÃ©s muestra sus llagas a TomÃ¡s, quien exclama: "Â¡SeÃ±or mÃ­o y Dios mÃ­o!".'),
+-- #25 Gran ComisiÃ³n y AscensiÃ³n
+((SELECT id FROM eventos WHERE orden_cronologico = 25), 'Mateo', 'Mt 28:16-20', 'En el monte de Galilea envÃ­a a hacer discÃ­pulos a todas las gentes bautizÃ¡ndolos en el nombre trinitario.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 25), 'Marcos', 'Mc 16:19-20', 'El SeÃ±or JesÃºs es elevado al cielo y se sienta a la derecha de Dios mientras predican por todas partes.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 25), 'Lucas', 'Lc 24:50-53', 'Los lleva hasta Betania, alza sus manos para bendecirlos y es llevado al cielo entre gran alegrÃ­a.');
+
+-- 5. Insertar los nuevos personajes y testigos bÃ­blicos
+INSERT INTO personajes (nombre, rol_o_grupo) VALUES
+('ArcÃ¡ngel Gabriel', 'Mensajero Celestial'),
+('SimeÃ³n y Profetisa Ana', 'Testigos del Templo'),
+('Nicodemo', 'Fariseo / DiscÃ­pulo'),
+('Mujer Samaritana', 'Interlocutora / Testigo'),
+('Santiago el Mayor', 'ApÃ³stol'),
+('MoisÃ©s y ElÃ­as', 'Profetas (TransfiguraciÃ³n)'),
+('LÃ¡zaro, Marta y MarÃ­a', 'Amigos de Betania'),
+('Poncio Pilato y CaifÃ¡s', 'Autoridades / Juicio'),
+('MarÃ­a Magdalena', 'DiscÃ­pula / Testigo'),
+('CenturiÃ³n Romano', 'Testigo en la Cruz'),
+('TomÃ¡s ApÃ³stol', 'ApÃ³stol');
+
+-- 6. Vincular personajes y testigos con las 20 historias nuevas
+INSERT INTO evento_personaje (evento_id, personaje_id, tipo_participacion) VALUES
+((SELECT id FROM eventos WHERE orden_cronologico = 1), (SELECT id FROM personajes WHERE nombre = 'MarÃ­a (Madre de JesÃºs)' LIMIT 1), 'Destinataria / Madre'),
+((SELECT id FROM eventos WHERE orden_cronologico = 1), (SELECT id FROM personajes WHERE nombre = 'ArcÃ¡ngel Gabriel' LIMIT 1), 'Anunciador'),
+((SELECT id FROM eventos WHERE orden_cronologico = 3), (SELECT id FROM personajes WHERE nombre = 'MarÃ­a (Madre de JesÃºs)' LIMIT 1), 'Madre'),
+((SELECT id FROM eventos WHERE orden_cronologico = 3), (SELECT id FROM personajes WHERE nombre = 'JosÃ© de Nazaret' LIMIT 1), 'Padre legal'),
+((SELECT id FROM eventos WHERE orden_cronologico = 3), (SELECT id FROM personajes WHERE nombre = 'SimeÃ³n y Profetisa Ana' LIMIT 1), 'Profetas testigos'),
+((SELECT id FROM eventos WHERE orden_cronologico = 4), (SELECT id FROM personajes WHERE nombre = 'MarÃ­a (Madre de JesÃºs)' LIMIT 1), 'Madre'),
+((SELECT id FROM eventos WHERE orden_cronologico = 4), (SELECT id FROM personajes WHERE nombre = 'JosÃ© de Nazaret' LIMIT 1), 'Padre legal'),
+((SELECT id FROM eventos WHERE orden_cronologico = 8), (SELECT id FROM personajes WHERE nombre = 'SimÃ³n Pedro' LIMIT 1), 'Llamado al apostolado'),
+((SELECT id FROM eventos WHERE orden_cronologico = 8), (SELECT id FROM personajes WHERE nombre = 'Juan Evangelista' LIMIT 1), 'Llamado al apostolado'),
+((SELECT id FROM eventos WHERE orden_cronologico = 8), (SELECT id FROM personajes WHERE nombre = 'Santiago el Mayor' LIMIT 1), 'Llamado al apostolado'),
+((SELECT id FROM eventos WHERE orden_cronologico = 9), (SELECT id FROM personajes WHERE nombre = 'Nicodemo' LIMIT 1), 'Interlocutor'),
+((SELECT id FROM eventos WHERE orden_cronologico = 10), (SELECT id FROM personajes WHERE nombre = 'Mujer Samaritana' LIMIT 1), 'Interlocutora / Testigo'),
+((SELECT id FROM eventos WHERE orden_cronologico = 11), (SELECT id FROM personajes WHERE nombre = 'Multitudes' LIMIT 1), 'Oyentes'),
+((SELECT id FROM eventos WHERE orden_cronologico = 12), (SELECT id FROM personajes WHERE nombre = 'SimÃ³n Pedro' LIMIT 1), 'Testigo en la barca'),
+((SELECT id FROM eventos WHERE orden_cronologico = 14), (SELECT id FROM personajes WHERE nombre = 'Multitudes' LIMIT 1), 'Testigos del milagro'),
+((SELECT id FROM eventos WHERE orden_cronologico = 15), (SELECT id FROM personajes WHERE nombre = 'SimÃ³n Pedro' LIMIT 1), 'Confesor de fe'),
+((SELECT id FROM eventos WHERE orden_cronologico = 16), (SELECT id FROM personajes WHERE nombre = 'SimÃ³n Pedro' LIMIT 1), 'Testigo'),
+((SELECT id FROM eventos WHERE orden_cronologico = 16), (SELECT id FROM personajes WHERE nombre = 'Santiago el Mayor' LIMIT 1), 'Testigo'),
+((SELECT id FROM eventos WHERE orden_cronologico = 16), (SELECT id FROM personajes WHERE nombre = 'Juan Evangelista' LIMIT 1), 'Testigo'),
+((SELECT id FROM eventos WHERE orden_cronologico = 16), (SELECT id FROM personajes WHERE nombre = 'MoisÃ©s y ElÃ­as' LIMIT 1), 'ApariciÃ³n celestial'),
+((SELECT id FROM eventos WHERE orden_cronologico = 17), (SELECT id FROM personajes WHERE nombre = 'LÃ¡zaro, Marta y MarÃ­a' LIMIT 1), 'Protagonistas / Testigos'),
+((SELECT id FROM eventos WHERE orden_cronologico = 18), (SELECT id FROM personajes WHERE nombre = 'Multitudes' LIMIT 1), 'Aclamadores'),
+((SELECT id FROM eventos WHERE orden_cronologico = 20), (SELECT id FROM personajes WHERE nombre = 'SimÃ³n Pedro' LIMIT 1), 'AcompaÃ±ante'),
+((SELECT id FROM eventos WHERE orden_cronologico = 20), (SELECT id FROM personajes WHERE nombre = 'Juan Evangelista' LIMIT 1), 'AcompaÃ±ante'),
+((SELECT id FROM eventos WHERE orden_cronologico = 21), (SELECT id FROM personajes WHERE nombre = 'Poncio Pilato y CaifÃ¡s' LIMIT 1), 'Jueces'),
+((SELECT id FROM eventos WHERE orden_cronologico = 22), (SELECT id FROM personajes WHERE nombre = 'MarÃ­a (Madre de JesÃºs)' LIMIT 1), 'Al pie de la cruz'),
+((SELECT id FROM eventos WHERE orden_cronologico = 22), (SELECT id FROM personajes WHERE nombre = 'Juan Evangelista' LIMIT 1), 'DiscÃ­pulo amado'),
+((SELECT id FROM eventos WHERE orden_cronologico = 22), (SELECT id FROM personajes WHERE nombre = 'MarÃ­a Magdalena' LIMIT 1), 'Testigo'),
+((SELECT id FROM eventos WHERE orden_cronologico = 22), (SELECT id FROM personajes WHERE nombre = 'CenturiÃ³n Romano' LIMIT 1), 'Confesor al pie de la cruz'),
+((SELECT id FROM eventos WHERE orden_cronologico = 23), (SELECT id FROM personajes WHERE nombre = 'MarÃ­a Magdalena' LIMIT 1), 'Primera testigo'),
+((SELECT id FROM eventos WHERE orden_cronologico = 23), (SELECT id FROM personajes WHERE nombre = 'SimÃ³n Pedro' LIMIT 1), 'Testigo del sepulcro'),
+((SELECT id FROM eventos WHERE orden_cronologico = 24), (SELECT id FROM personajes WHERE nombre = 'TomÃ¡s ApÃ³stol' LIMIT 1), 'Confesor ("SeÃ±or mÃ­o y Dios mÃ­o")'),
+((SELECT id FROM eventos WHERE orden_cronologico = 25), (SELECT id FROM personajes WHERE nombre = 'SimÃ³n Pedro' LIMIT 1), 'Enviado'),
+((SELECT id FROM eventos WHERE orden_cronologico = 25), (SELECT id FROM personajes WHERE nombre = 'Juan Evangelista' LIMIT 1), 'Enviado');
+
+COMMIT;
+
+==================== ARCHIVO: frontend\angular.json ====================
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "packageManager": "npm"
+  },
+  "newProjectRoot": "projects",
+  "projects": {
+    "frontend": {
+      "projectType": "application",
+      "schematics": {},
+      "root": "",
+      "sourceRoot": "src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/main.ts",
+            "tsConfig": "tsconfig.app.json",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public"
+              }
+            ],
+            "styles": [
+              "src/styles.css"
+            ]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "frontend:build:production"
+            },
+            "development": {
+              "buildTarget": "frontend:build:development"
+            }
+          },
+          "defaultConfiguration": "development"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test"
+        }
+      }
+    }
+  }
+}
+
+
+==================== ARCHIVO: frontend\package.json ====================
+{
+  "name": "frontend",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test"
+  },
+  "private": true,
+  "packageManager": "npm@11.20.0",
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.0",
+    "jsdom": "^31.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.0"
+  }
+}
+
+==================== ARCHIVO: frontend\README.md ====================
+# Frontend
+
+This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+
+## Development server
+
+To start a local development server, run:
+
+```bash
+ng serve
+```
+
+Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+
+## Code scaffolding
+
+Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+
+```bash
+ng generate component component-name
+```
+
+For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+
+```bash
+ng generate --help
+```
+
+## Building
+
+To build the project run:
+
+```bash
+ng build
+```
+
+This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+
+## Running unit tests
+
+To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+
+```bash
+ng test
+```
+
+## Running end-to-end tests
+
+For end-to-end (e2e) testing, run:
+
+```bash
+ng e2e
+```
+
+Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+
+## Additional Resources
+
+For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+
+
+==================== ARCHIVO: frontend\tsconfig.app.json ====================
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "src/**/*.spec.ts"
+  ]
+}
+
+
+==================== ARCHIVO: frontend\tsconfig.json ====================
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "ES2022",
+    "module": "preserve"
+  },
+  "angularCompilerOptions": {
+    "enableI18nLegacyMessageIdFormat": false,
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true
+  },
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.app.json"
+    },
+    {
+      "path": "./tsconfig.spec.json"
+    }
+  ]
+}
+
+
+==================== ARCHIVO: frontend\tsconfig.spec.json ====================
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "vitest/globals"
+    ]
+  },
+  "include": [
+    "src/**/*.d.ts",
+    "src/**/*.spec.ts"
+  ]
+}
+
+
+==================== ARCHIVO: frontend\src\index.html ====================
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Frontend</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+</head>
+<body>
+  <app-root></app-root>
+</body>
+</html>
+
+
+==================== ARCHIVO: frontend\src\main.ts ====================
+import { bootstrapApplication } from '@angular/platform-browser';
+import { appConfig } from './app/app.config';
+import { App } from './app/app';
+
+bootstrapApplication(App, appConfig)
+  .catch((err) => console.error(err));
+
+
+==================== ARCHIVO: frontend\src\styles.css ====================
+/* You can add global styles to this file, and also import other style files */
+
+
+==================== ARCHIVO: frontend\src\app\app.config.ts ====================
+import { ApplicationConfig } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { routes } from './app.routes';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideRouter(routes),
+    provideHttpClient()
+  ]
+};
+
+==================== ARCHIVO: frontend\src\app\app.css ====================
+:host {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  display: block;
+  background-color: #0f172a;
+  color: #f8fafc;
+  min-height: 100vh;
+}
+
+.contenedor-principal {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.encabezado {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.encabezado h1 {
+  font-size: 2.2rem;
+  color: #fbbf24;
+  margin-bottom: 0.4rem;
+}
+
+.encabezado p {
+  color: #94a3b8;
+}
+
+.panel-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  background: #1e293b;
+  padding: 1rem;
+  border-radius: 12px;
+  margin-bottom: 2rem;
+}
+
+.panel-filtros input,
+.panel-filtros select {
+  flex: 1;
+  min-width: 180px;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+.btn-limpiar {
+  padding: 0.6rem 1.2rem;
+  background: #334155;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.btn-limpiar:hover {
+  background: #475569;
+}
+
+.timeline {
+  border-left: 3px solid #fbbf24;
+  padding-left: 1.5rem;
+  margin-left: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.evento-card {
+  position: relative;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 1.25rem;
+  cursor: pointer;
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.evento-card:hover {
+  transform: translateX(6px);
+  border-color: #fbbf24;
+}
+
+.badge-orden {
+  position: absolute;
+  left: -2.45rem;
+  top: 1.2rem;
+  background: #fbbf24;
+  color: #0f172a;
+  font-weight: bold;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+}
+
+.evento-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.tag {
+  font-size: 0.78rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #334155;
+}
+
+.tag.etapa {
+  background: #1d4ed8;
+}
+
+.evento-card h2 {
+  margin: 0.3rem 0 0.6rem;
+  color: #f1f5f9;
+}
+
+.resumen-teo {
+  color: #cbd5e1;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.evangelios-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.pill {
+  font-size: 0.8rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #64748b;
+  border: 1px solid #1e293b;
+}
+
+.pill.activo {
+  color: #fbbf24;
+  border-color: #fbbf2466;
+}
+
+/* Modal */
+.modal-fondo {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 50;
+}
+
+.modal-contenido {
+  background: #1e293b;
+  border: 1px solid #475569;
+  border-radius: 16px;
+  max-width: 950px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1.8rem;
+  position: relative;
+}
+
+.btn-cerrar {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  background: #334155;
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+}
+
+.modal-teo {
+  background: #0f172a;
+  padding: 1rem;
+  border-left: 4px solid #fbbf24;
+  border-radius: 6px;
+  margin: 1rem 0 1.5rem;
+}
+
+.grid-evangelios {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.col-evangelio {
+  background: #0f172a;
+  padding: 1rem;
+  border-radius: 10px;
+  border: 1px solid #334155;
+}
+
+.col-evangelio h4 {
+  color: #fbbf24;
+  margin: 0 0 0.4rem;
+}
+
+.cita {
+  display: inline-block;
+  font-size: 0.82rem;
+  font-weight: bold;
+  color: #38bdf8;
+  margin-bottom: 0.5rem;
+}
+
+.vacio {
+  color: #64748b;
+  font-style: italic;
+  font-size: 0.88rem;
+}
+
+.lista-testigos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.testigo-chip {
+  background: #334155;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.cargando, .sin-resultados {
+  text-align: center;
+  color: #94a3b8;
+  padding: 2rem;
+}
+
+==================== ARCHIVO: frontend\src\app\app.html ====================
+<div class="contenedor-principal">
+  <header class="encabezado">
+    <h1>âœï¸ CronologÃ­a de la CristologÃ­a</h1>
+    <p>ArmonÃ­a EvangÃ©lica Interactiva: SincronizaciÃ³n de Mateo, Marcos, Lucas y Juan</p>
+  </header>
+
+  <!-- Panel de Filtros -->
+  <section class="panel-filtros">
+    <input
+      type="text"
+      placeholder="ðŸ” Buscar evento o concepto teolÃ³gico..."
+      [(ngModel)]="filtroBusqueda"
+      (input)="cargarEventos()"
+    />
+
+    <select [(ngModel)]="filtroEtapa" (change)="cargarEventos()">
+      <option value="">Todas las etapas</option>
+      <option *ngFor="let etapa of opcionesFiltro.etapas" [value]="etapa">{{ etapa }}</option>
+    </select>
+
+    <select [(ngModel)]="filtroRegion" (change)="cargarEventos()">
+      <option value="">Todas las regiones</option>
+      <option *ngFor="let region of opcionesFiltro.regiones" [value]="region">{{ region }}</option>
+    </select>
+
+    <select [(ngModel)]="filtroPersonaje" (change)="cargarEventos()">
+      <option value="">Todos los testigos</option>
+      <option *ngFor="let p of opcionesFiltro.personajes" [value]="p">{{ p }}</option>
+    </select>
+
+    <button class="btn-limpiar" (click)="limpiarFiltros()">Limpiar</button>
+  </section>
+
+  <!-- LÃ­nea de Tiempo -->
+  <main class="timeline" *ngIf="!cargando; else cargandoTpl">
+    <div *ngIf="eventos.length === 0" class="sin-resultados">
+      No se encontraron eventos con esos filtros.
+    </div>
+
+    <article class="evento-card" *ngFor="let ev of eventos" (click)="seleccionarEvento(ev)">
+      <div class="badge-orden">#{{ ev.orden_cronologico }}</div>
+      <div class="evento-meta">
+        <span class="tag etapa">{{ ev.etapa_ministerio }}</span>
+        <span class="tag fecha">{{ ev.fecha_aproximada }}</span>
+        <span class="tag lugar">ðŸ“ {{ ev.nombre_lugar }} ({{ ev.region }})</span>
+      </div>
+      <h2>{{ ev.titulo }}</h2>
+      <p class="resumen-teo"><strong>Enfoque CristolÃ³gico:</strong> {{ ev.resumen_cristologico }}</p>
+
+      <div class="evangelios-pills">
+        <span
+          *ngFor="let e of evangelistas"
+          class="pill"
+          [class.activo]="obtenerPasajePorEvangelista(ev, e)"
+        >
+          {{ e }}: {{ obtenerPasajePorEvangelista(ev, e)?.cita || 'â€”' }}
+        </span>
+      </div>
+    </article>
+  </main>
+
+  <ng-template #cargandoTpl>
+    <p class="cargando">Cargando cronologÃ­a desde PostgreSQL...</p>
+  </ng-template>
+
+  <!-- Modal Comparador de los 4 Evangelios -->
+  <div class="modal-fondo" *ngIf="eventoSeleccionado" (click)="cerrarModal()">
+    <div class="modal-contenido" (click)="$event.stopPropagation()">
+      <button class="btn-cerrar" (click)="cerrarModal()">âœ•</button>
+      <span class="tag etapa">{{ eventoSeleccionado.etapa_ministerio }} â€¢ {{ eventoSeleccionado.fecha_aproximada }}</span>
+      <h2>{{ eventoSeleccionado.titulo }}</h2>
+      <p class="modal-teo">{{ eventoSeleccionado.resumen_cristologico }}</p>
+
+      <h3>ðŸ“– ArmonÃ­a de los Cuatro Evangelios</h3>
+      <div class="grid-evangelios">
+        <div class="col-evangelio" *ngFor="let e of evangelistas">
+          <h4>{{ e }}</h4>
+          <ng-container *ngIf="obtenerPasajePorEvangelista(eventoSeleccionado, e) as pasaje; else noRelata">
+            <span class="cita">{{ pasaje.cita }}</span>
+            <p>{{ pasaje.texto_resumen }}</p>
+          </ng-container>
+          <ng-template #noRelata>
+            <p class="vacio">No registrado directamente en este Evangelio.</p>
+          </ng-template>
+        </div>
+      </div>
+
+      <h3>ðŸ‘¥ Testigos y Participantes</h3>
+      <div class="lista-testigos">
+        <span class="testigo-chip" *ngFor="let t of eventoSeleccionado.testigos">
+          {{ t.nombre }} <em>({{ t.participacion }})</em>
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+
+==================== ARCHIVO: frontend\src\app\app.routes.ts ====================
+import { Routes } from '@angular/router';
+
+export const routes: Routes = [];
+
+
+==================== ARCHIVO: frontend\src\app\app.spec.ts ====================
+import { TestBed } from '@angular/core/testing';
+import { App } from './app';
+
+describe('App', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [App],
+    })
+      .compileComponents();
+  });
+
+  it('should create the app', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    expect(app).toBeTruthy();
+  });
+
+  it('should render title', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, frontend');
+  });
+});
+
+
+==================== ARCHIVO: frontend\src\app\app.ts ====================
+import { Component, OnInit, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { CristologiaService, EventoCristologico, OpcionesFiltro, Pasaje } from './cristologia.service';
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './app.html',
+  styleUrl: './app.css'
+})
+export class App implements OnInit {
+  private cristologiaService = inject(CristologiaService);
+
+  eventos: EventoCristologico[] = [];
+  opcionesFiltro: OpcionesFiltro = { etapas: [], regiones: [], personajes: [] };
+  eventoSeleccionado: EventoCristologico | null = null;
+  cargando = true;
+
+  // Filtros activos
+  filtroEtapa = '';
+  filtroRegion = '';
+  filtroPersonaje = '';
+  filtroBusqueda = '';
+
+  readonly evangelistas: Array<'Mateo' | 'Marcos' | 'Lucas' | 'Juan'> = ['Mateo', 'Marcos', 'Lucas', 'Juan'];
+
+  ngOnInit(): void {
+    this.cargarFiltros();
+    this.cargarEventos();
+  }
+
+  cargarFiltros(): void {
+    this.cristologiaService.getFiltros().subscribe({
+      next: (data) => (this.opcionesFiltro = data),
+      error: (err) => console.error('Error cargando filtros:', err)
+    });
+  }
+
+  cargarEventos(): void {
+    this.cargando = true;
+    this.cristologiaService.getEventos({
+      etapa: this.filtroEtapa,
+      region: this.filtroRegion,
+      personaje: this.filtroPersonaje,
+      busqueda: this.filtroBusqueda
+    }).subscribe({
+      next: (data) => {
+        this.eventos = data;
+        this.cargando = false;
+      },
+      error: (err) => {
+        console.error('Error cargando eventos:', err);
+        this.cargando = false;
+      }
+    });
+  }
+
+  limpiarFiltros(): void {
+    this.filtroEtapa = '';
+    this.filtroRegion = '';
+    this.filtroPersonaje = '';
+    this.filtroBusqueda = '';
+    this.cargarEventos();
+  }
+
+  seleccionarEvento(evento: EventoCristologico): void {
+    this.eventoSeleccionado = evento;
+  }
+
+  cerrarModal(): void {
+    this.eventoSeleccionado = null;
+  }
+
+  obtenerPasajePorEvangelista(evento: EventoCristologico, evangelista: string): Pasaje | undefined {
+    return evento.pasajes.find(p => p.evangelista === evangelista);
+  }
+}
+
+==================== ARCHIVO: frontend\src\app\cristologia.service.ts ====================
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+export interface Pasaje {
+  evangelista: 'Mateo' | 'Marcos' | 'Lucas' | 'Juan';
+  cita: string;
+  texto_resumen: string;
+}
+
+export interface Testigo {
+  id: number;
+  nombre: string;
+  rol: string;
+  participacion: string;
+}
+
+export interface EventoCristologico {
+  id: number;
+  orden_cronologico: number;
+  titulo: string;
+  etapa_ministerio: string;
+  fecha_aproximada: string;
+  tipo_evento: string;
+  resumen_cristologico: string;
+  nombre_lugar: string;
+  region: string;
+  latitud: string;
+  longitud: string;
+  pasajes: Pasaje[];
+  testigos: Testigo[];
+}
+
+export interface OpcionesFiltro {
+  etapas: string[];
+  regiones: string[];
+  personajes: string[];
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class CristologiaService {
+  private http = inject(HttpClient);
+  private apiUrl = 'http://localhost:3000/api';
+
+  getEventos(filtros?: { etapa?: string; region?: string; personaje?: string; busqueda?: string }): Observable<EventoCristologico[]> {
+    let params = new HttpParams();
+    if (filtros?.etapa) params = params.set('etapa', filtros.etapa);
+    if (filtros?.region) params = params.set('region', filtros.region);
+    if (filtros?.personaje) params = params.set('personaje', filtros.personaje);
+    if (filtros?.busqueda) params = params.set('busqueda', filtros.busqueda);
+
+    return this.http.get<EventoCristologico[]>(`${this.apiUrl}/eventos`, { params });
+  }
+
+  getFiltros(): Observable<OpcionesFiltro> {
+    return this.http.get<OpcionesFiltro>(`${this.apiUrl}/filtros`);
+  }
+}

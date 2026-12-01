@@ -34,7 +34,7 @@
   background: #1e293b;
   padding: 1rem;
   border-radius: 12px;
-  margin-bottom: 2rem;
+  margin-bottom: 1rem;
 }
 
 .panel-filtros input,
@@ -61,10 +61,25 @@
   background: #475569;
 }
 
+.barra-estado {
+  background: #1e293b99;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 0.65rem 1rem;
+  margin-bottom: 1.75rem;
+  font-size: 0.9rem;
+  color: #cbd5e1;
+  text-align: center;
+}
+
+.barra-estado strong {
+  color: #fbbf24;
+}
+
 .timeline {
   border-left: 3px solid #fbbf24;
-  padding-left: 1.5rem;
-  margin-left: 1rem;
+  padding-left: 1.75rem;
+  margin-left: 1.2rem;
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
@@ -87,47 +102,107 @@
 
 .badge-orden {
   position: absolute;
-  left: -2.45rem;
-  top: 1.2rem;
+  left: -2.85rem;
+  top: 1.15rem;
   background: #fbbf24;
   color: #0f172a;
-  font-weight: bold;
-  width: 28px;
-  height: 28px;
+  font-weight: 800;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
+  box-shadow: 0 0 0 4px #0f172a;
 }
 
-.evento-meta {
+.evento-meta, .modal-tags {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.6rem;
 }
 
 .tag {
   font-size: 0.78rem;
-  padding: 0.2rem 0.6rem;
+  padding: 0.22rem 0.65rem;
   border-radius: 999px;
   background: #334155;
+  font-weight: 500;
+}
+
+.tag.progreso {
+  background: #0f172a;
+  color: #fbbf24;
+  border: 1px solid #fbbf2466;
+  font-weight: 700;
 }
 
 .tag.etapa {
   background: #1d4ed8;
+  color: #eff6ff;
+}
+
+/* Insignias de color por tipo de historia */
+.tag.tipo {
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.tipo-milagro {
+  background: #065f46;
+  color: #6ee7b7;
+  border-color: #10b98166;
+}
+
+.tipo-ensenanza {
+  background: #1e3a8a;
+  color: #93c5fd;
+  border-color: #3b82f666;
+}
+
+.tipo-misericordia {
+  background: #831843;
+  color: #f9a8d4;
+  border-color: #ec489966;
+}
+
+.tipo-pasion {
+  background: #7f1d1d;
+  color: #fca5a5;
+  border-color: #ef444466;
+}
+
+.tipo-gloria {
+  background: #78350f;
+  color: #fde68a;
+  border-color: #f59e0b66;
+}
+
+.tipo-encarnacion {
+  background: #4c1d95;
+  color: #ddd6fe;
+  border-color: #8b5cf666;
+}
+
+.tipo-general {
+  background: #0f766e;
+  color: #99f6e4;
+  border-color: #14b8a666;
 }
 
 .evento-card h2 {
-  margin: 0.3rem 0 0.6rem;
+  margin: 0.35rem 0 0.6rem;
   color: #f1f5f9;
+  font-size: 1.35rem;
 }
 
 .resumen-teo {
   color: #cbd5e1;
   font-size: 0.95rem;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .evangelios-pills {
@@ -194,6 +269,7 @@
   border-left: 4px solid #fbbf24;
   border-radius: 6px;
   margin: 1rem 0 1.5rem;
+  line-height: 1.55;
 }
 
 .grid-evangelios {

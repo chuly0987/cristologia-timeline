@@ -31,21 +31,34 @@
     <button class="btn-limpiar" (click)="limpiarFiltros()">Limpiar</button>
   </section>
 
+  <!-- Barra de progreso / contador de lectura -->
+  <div class="barra-estado" *ngIf="!cargando && eventos.length > 0">
+    <span>📚 Mostrando <strong>{{ eventos.length }}</strong> historias en orden cronológico (haz clic en cualquiera para comparar los 4 Evangelios)</span>
+  </div>
+
   <!-- Línea de Tiempo -->
   <main class="timeline" *ngIf="!cargando; else cargandoTpl">
     <div *ngIf="eventos.length === 0" class="sin-resultados">
       No se encontraron eventos con esos filtros.
     </div>
 
-    <article class="evento-card" *ngFor="let ev of eventos" (click)="seleccionarEvento(ev)">
-      <div class="badge-orden">#{{ ev.orden_cronologico }}</div>
+    <article class="evento-card" *ngFor="let ev of eventos; let i = index" (click)="seleccionarEvento(ev)">
+      <div class="badge-orden" [title]="'Orden cronológico #' + ev.orden_cronologico">
+        {{ ev.orden_cronologico }}
+      </div>
+
       <div class="evento-meta">
+        <span class="tag progreso">Historia {{ i + 1 }} de {{ eventos.length }}</span>
+        <span class="tag tipo" [ngClass]="obtenerClaseTipo(ev.tipo_evento)">
+          {{ obtenerIconoTipo(ev.tipo_evento) }} {{ ev.tipo_evento }}
+        </span>
         <span class="tag etapa">{{ ev.etapa_ministerio }}</span>
         <span class="tag fecha">{{ ev.fecha_aproximada }}</span>
         <span class="tag lugar">📍 {{ ev.nombre_lugar }} ({{ ev.region }})</span>
       </div>
-      <h2>{{ ev.titulo }}</h2>
-      <p class="resumen-teo"><strong>Enfoque Cristológico:</strong> {{ ev.resumen_cristologico }}</p>
+
+      <h2>{{ ev.orden_cronologico }}. {{ ev.titulo }}</h2>
+      <p class="resumen-teo"><strong>¿Qué ocurrió y qué significa?:</strong> {{ ev.resumen_cristologico }}</p>
 
       <div class="evangelios-pills">
         <span
@@ -67,8 +80,16 @@
   <div class="modal-fondo" *ngIf="eventoSeleccionado" (click)="cerrarModal()">
     <div class="modal-contenido" (click)="$event.stopPropagation()">
       <button class="btn-cerrar" (click)="cerrarModal()">✕</button>
-      <span class="tag etapa">{{ eventoSeleccionado.etapa_ministerio }} • {{ eventoSeleccionado.fecha_aproximada }}</span>
-      <h2>{{ eventoSeleccionado.titulo }}</h2>
+
+      <div class="modal-tags">
+        <span class="tag progreso">Historia #{{ eventoSeleccionado.orden_cronologico }}</span>
+        <span class="tag tipo" [ngClass]="obtenerClaseTipo(eventoSeleccionado.tipo_evento)">
+          {{ obtenerIconoTipo(eventoSeleccionado.tipo_evento) }} {{ eventoSeleccionado.tipo_evento }}
+        </span>
+        <span class="tag etapa">{{ eventoSeleccionado.etapa_ministerio }} • {{ eventoSeleccionado.fecha_aproximada }}</span>
+      </div>
+
+      <h2>{{ eventoSeleccionado.orden_cronologico }}. {{ eventoSeleccionado.titulo }}</h2>
       <p class="modal-teo">{{ eventoSeleccionado.resumen_cristologico }}</p>
 
       <h3>📖 Armonía de los Cuatro Evangelios</h3>
