@@ -13,6 +13,7 @@ cd frontend
 npm start
 
 ------------------
+
 ==================== ARCHIVO: backend\db.js ====================
 const { Pool } = require('pg');
 require('dotenv').config();
@@ -180,7 +181,126 @@ app.listen(PORT, () => {
 
 
 ==================== ARCHIVO: database\10_historias_ampliacion.sql ====================
+BEGIN;
 
+-- 1. Reordenar los 25 eventos existentes (usando negativos temporales para evitar choque con UNIQUE)
+UPDATE eventos SET orden_cronologico = -1  WHERE orden_cronologico = 1;  -- AnunciaciÃ³n
+UPDATE eventos SET orden_cronologico = -2  WHERE orden_cronologico = 2;  -- Nacimiento
+UPDATE eventos SET orden_cronologico = -3  WHERE orden_cronologico = 3;  -- PresentaciÃ³n en el Templo
+-- (#4 serÃ¡ Visita de Magos y Huida a Egipto)
+UPDATE eventos SET orden_cronologico = -5  WHERE orden_cronologico = 4;  -- NiÃ±o JesÃºs en el Templo
+UPDATE eventos SET orden_cronologico = -6  WHERE orden_cronologico = 5;  -- Bautismo en el JordÃ¡n
+UPDATE eventos SET orden_cronologico = -7  WHERE orden_cronologico = 6;  -- Tentaciones en el Desierto
+UPDATE eventos SET orden_cronologico = -8  WHERE orden_cronologico = 7;  -- Bodas de CanÃ¡
+UPDATE eventos SET orden_cronologico = -9  WHERE orden_cronologico = 8;  -- Llamado Primeros DiscÃ­pulos
+-- (#10 serÃ¡ ElecciÃ³n de los Doce ApÃ³stoles)
+UPDATE eventos SET orden_cronologico = -11 WHERE orden_cronologico = 9;  -- DiÃ¡logo con Nicodemo
+UPDATE eventos SET orden_cronologico = -12 WHERE orden_cronologico = 10; -- Mujer Samaritana
+UPDATE eventos SET orden_cronologico = -13 WHERE orden_cronologico = 11; -- SermÃ³n de la MontaÃ±a
+UPDATE eventos SET orden_cronologico = -14 WHERE orden_cronologico = 12; -- Tempestad Calmada
+UPDATE eventos SET orden_cronologico = -15 WHERE orden_cronologico = 13; -- AlimentaciÃ³n Cinco Mil
+UPDATE eventos SET orden_cronologico = -16 WHERE orden_cronologico = 14; -- CuraciÃ³n del ParalÃ­tico
+-- (#17 serÃ¡ ParÃ¡bola del Buen Samaritano)
+-- (#18 serÃ¡ ParÃ¡bola del Hijo PrÃ³digo)
+UPDATE eventos SET orden_cronologico = -19 WHERE orden_cronologico = 15; -- ConfesiÃ³n de Pedro
+UPDATE eventos SET orden_cronologico = -20 WHERE orden_cronologico = 16; -- TransfiguraciÃ³n
+-- (#21 serÃ¡ JesÃºs Bendice a los NiÃ±os)
+-- (#22 serÃ¡ Mujer sorprendida en adulterio)
+-- (#23 serÃ¡ CuraciÃ³n del Ciego de Nacimiento)
+-- (#24 serÃ¡ Encuentro con Zaqueo)
+UPDATE eventos SET orden_cronologico = -25 WHERE orden_cronologico = 17; -- ResurrecciÃ³n de LÃ¡zaro
+UPDATE eventos SET orden_cronologico = -26 WHERE orden_cronologico = 18; -- Entrada Triunfal en JerusalÃ©n
+UPDATE eventos SET orden_cronologico = -27 WHERE orden_cronologico = 19; -- Ãšltima Cena
+UPDATE eventos SET orden_cronologico = -28 WHERE orden_cronologico = 20; -- OraciÃ³n en GetsemanÃ­
+UPDATE eventos SET orden_cronologico = -29 WHERE orden_cronologico = 21; -- Juicio ante SanedrÃ­n y Pilato
+-- (#30 serÃ¡ NegaciÃ³n de Pedro)
+UPDATE eventos SET orden_cronologico = -31 WHERE orden_cronologico = 22; -- CrucifixiÃ³n y Muerte
+UPDATE eventos SET orden_cronologico = -32 WHERE orden_cronologico = 23; -- ResurrecciÃ³n y Sepulcro VacÃ­o
+UPDATE eventos SET orden_cronologico = -33 WHERE orden_cronologico = 24; -- DiscÃ­pulos de EmaÃºs y TomÃ¡s
+-- (#34 serÃ¡ ReconciliaciÃ³n con Pedro junto al Lago)
+UPDATE eventos SET orden_cronologico = -35 WHERE orden_cronologico = 25; -- Gran ComisiÃ³n y AscensiÃ³n
+
+UPDATE eventos SET orden_cronologico = ABS(orden_cronologico) WHERE orden_cronologico < 0;
+
+-- 2. Agregar nuevas ubicaciones relevantes
+INSERT INTO ubicaciones (nombre_lugar, region, latitud, longitud) VALUES
+('BelÃ©n / Camino a Egipto', 'Judea / Egipto', 31.7054, 35.2024),
+('Monte de Galilea', 'Galilea', 32.8900, 35.5400),
+('Camino de JerusalÃ©n a JericÃ³', 'Judea', 31.8300, 35.3800),
+('Perea (Al otro lado del JordÃ¡n)', 'Perea', 32.0500, 35.6500),
+('Estanque de SiloÃ© (JerusalÃ©n)', 'Judea', 31.7706, 35.2350),
+('JericÃ³', 'Judea', 31.8711, 35.4444),
+('Patio del Sumo Sacerdote (JerusalÃ©n)', 'Judea', 31.7740, 35.2290),
+('Orillas del Mar de TiberÃ­ades', 'Galilea', 32.8750, 35.5650);
+
+-- 3. Insertar las 10 historias nuevas con enfoque claro para todo pÃºblico
+INSERT INTO eventos (orden_cronologico, titulo, etapa_ministerio, fecha_aproximada, tipo_evento, resumen_cristologico, ubicacion_id) VALUES
+(4, 'La Visita de los Magos y la Huida a Egipto', 'Infancia', '4 a.C.', 'EncarnaciÃ³n', 'Sabios de otras naciones reconocen en JesÃºs al Rey esperado por toda la humanidad, mientras Ã‰l comparte desde niÃ±o el dolor de los perseguidos huyendo como refugiado a Egipto.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'BelÃ©n / Camino a Egipto' LIMIT 1)),
+(10, 'La ElecciÃ³n de los Doce ApÃ³stoles', 'Primer AÃ±o (Inicio)', '27 d.C.', 'VocaciÃ³n / Reino', 'JesÃºs forma su comunidad cercana eligiendo a doce personas comunes y muy distintas entre sÃ­ para enseÃ±arles a vivir el amor de Dios y continuar su misiÃ³n en el mundo.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Monte de Galilea' LIMIT 1)),
+(17, 'La ParÃ¡bola del Buen Samaritano', 'Segundo AÃ±o (Popularidad)', '28 d.C.', 'EnseÃ±anza', 'A travÃ©s de una historia sencilla, JesÃºs enseÃ±a que amar a Dios significa ayudar con compasiÃ³n a cualquier persona necesitada, rompiendo prejuicios religiosos y sociales.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Camino de JerusalÃ©n a JericÃ³' LIMIT 1)),
+(18, 'La ParÃ¡bola del Hijo PrÃ³digo (El Padre Misericordioso)', 'Segundo AÃ±o (Popularidad)', '28 d.C.', 'EnseÃ±anza', 'JesÃºs muestra el verdadero rostro de Dios: no es un juez severo, sino un Padre lleno de ternura que siempre espera, perdona y celebra el regreso de quien se habÃ­a alejado.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Perea (Al otro lado del JordÃ¡n)' LIMIT 1)),
+(21, 'JesÃºs Bendice a los NiÃ±os', 'Tercer AÃ±o (OposiciÃ³n)', '29 d.C.', 'EnseÃ±anza', 'En una Ã©poca donde los niÃ±os no tenÃ­an voz ni derechos, JesÃºs los abraza, los bendice y enseÃ±a que para conocer a Dios hay que tener un corazÃ³n sencillo y confiado como el de ellos.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Perea (Al otro lado del JordÃ¡n)' LIMIT 1)),
+(22, 'La Mujer Sorprendida en Adulterio ("El que estÃ© sin pecado...")', 'Tercer AÃ±o (OposiciÃ³n)', '29 d.C.', 'Misericordia', 'Frente a quienes querÃ­an apedrear a una mujer, JesÃºs desarma la hipocresÃ­a, defiende su dignidad humana sin condenarla y la invita a comenzar una vida nueva en libertad.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Templo de JerusalÃ©n' LIMIT 1)),
+(23, 'La CuraciÃ³n del Ciego de Nacimiento', 'Tercer AÃ±o (OposiciÃ³n)', '29 d.C.', 'Milagro', 'JesÃºs se presenta como "la Luz del mundo", devolviendo la vista a un hombre excluido desde su nacimiento y mostrando que la peor ceguera es negarse a ver el bien.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Estanque de SiloÃ© (JerusalÃ©n)' LIMIT 1)),
+(24, 'El Encuentro con Zaqueo en JericÃ³', 'Tercer AÃ±o (OposiciÃ³n)', '30 d.C.', 'Misericordia', 'JesÃºs se invita a comer a la casa de Zaqueo, un jefe de cobradores de impuestos odiado por todos; su cercanÃ­a sin juicios logra que Zaqueo cambie de vida y reparta sus bienes.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'JericÃ³' LIMIT 1)),
+(30, 'La NegaciÃ³n de Pedro y su Arrepentimiento', 'Semana Santa', '30 d.C.', 'PasiÃ³n', 'Un momento profundamente humano: vencido por el miedo tras el arresto de JesÃºs, Pedro niega conocerlo tres veces y llora amargamente al cruzar su mirada comprensiva.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Patio del Sumo Sacerdote (JerusalÃ©n)' LIMIT 1)),
+(34, 'La ReconciliaciÃ³n con Pedro ("Â¿Me amas?")', 'ResurrecciÃ³n y Gloria', '30 d.C.', 'ResurrecciÃ³n', 'Tras resucitar, JesÃºs prepara desayuno a sus amigos junto al lago y le pregunta tres veces a Pedro si lo ama, sanando su culpa por haberlo negado y confiÃ¡ndole su comunidad.', (SELECT id FROM ubicaciones WHERE nombre_lugar = 'Orillas del Mar de TiberÃ­ades' LIMIT 1));
+
+-- 4. Insertar los pasajes paralelos de los 4 Evangelios para las 10 historias nuevas
+INSERT INTO pasajes_biblicos (evento_id, evangelista, cita, texto_resumen) VALUES
+-- #4 Magos y Huida a Egipto
+((SELECT id FROM eventos WHERE orden_cronologico = 4), 'Mateo', 'Mt 2:1-18', 'Sabios de Oriente siguen una estrella para adorar al NiÃ±o con oro, incienso y mirra; JosÃ© huye con MarÃ­a y JesÃºs a Egipto para salvarlo de Herodes.'),
+-- #10 ElecciÃ³n de los Doce
+((SELECT id FROM eventos WHERE orden_cronologico = 10), 'Mateo', 'Mt 10:1-4', 'JesÃºs reÃºne a sus doce discÃ­pulos y les da autoridad para sanar enfermedades y anunciar la cercanÃ­a del Reino.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 10), 'Marcos', 'Mc 3:13-19', 'Sube al monte y llama a doce para que estÃ©n con Ã‰l y enviarlos a predicar con amor y autoridad.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 10), 'Lucas', 'Lc 6:12-16', 'Tras pasar toda la noche en oraciÃ³n, elige a doce de sus discÃ­pulos y los llama apÃ³stoles.'),
+-- #17 Buen Samaritano
+((SELECT id FROM eventos WHERE orden_cronologico = 17), 'Lucas', 'Lc 10:25-37', 'Un samaritano extranjero se detiene a curar y cuidar a un hombre herido en el camino, demostrando quiÃ©n es verdadero prÃ³jimo.'),
+-- #18 Hijo PrÃ³digo
+((SELECT id FROM eventos WHERE orden_cronologico = 18), 'Lucas', 'Lc 15:11-32', 'Un hijo malgasta su herencia y vuelve arrepentido; su padre corre a abrazarlo y organiza una fiesta porque habÃ­a vuelto a la vida.'),
+-- #21 JesÃºs bendice a los niÃ±os
+((SELECT id FROM eventos WHERE orden_cronologico = 21), 'Mateo', 'Mt 19:13-15', 'Pide que dejen que los niÃ±os se acerquen a Ã‰l y les impone las manos para bendecirlos.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 21), 'Marcos', 'Mc 10:13-16', 'Se indigna cuando intentan apartar a los niÃ±os, los toma en sus brazos y los bendice con ternura.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 21), 'Lucas', 'Lc 18:15-17', 'Llama a los niÃ±os hacia sÃ­ y enseÃ±a que el Reino de Dios pertenece a quienes tienen un corazÃ³n como el suyo.'),
+-- #22 Mujer sorprendida en adulterio
+((SELECT id FROM eventos WHERE orden_cronologico = 22), 'Juan', 'Jn 8:1-11', 'Ante los acusadores dice: "El que estÃ© sin pecado que tire la primera piedra"; luego le dice a ella: "Tampoco yo te condeno; vete y no peques mÃ¡s".'),
+-- #23 Ciego de nacimiento
+((SELECT id FROM eventos WHERE orden_cronologico = 23), 'Juan', 'Jn 9:1-41', 'Sana a un ciego de nacimiento en el estanque de SiloÃ©, quien defiende con valentÃ­a a JesÃºs ante los lÃ­deres religiosos.'),
+-- #24 Encuentro con Zaqueo
+((SELECT id FROM eventos WHERE orden_cronologico = 24), 'Lucas', 'Lc 19:1-10', 'Zaqueo sube a un Ã¡rbol para ver a JesÃºs; JesÃºs lo llama por su nombre, se hospeda en su casa y afirma que vino a buscar lo que estaba perdido.'),
+-- #30 NegaciÃ³n de Pedro
+((SELECT id FROM eventos WHERE orden_cronologico = 30), 'Mateo', 'Mt 26:69-75', 'En el patio del sumo sacerdote Pedro niega tres veces conocer a JesÃºs; al cantar el gallo sale fuera y llora amargamente.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 30), 'Marcos', 'Mc 14:66-72', 'Tras negar a JesÃºs por tercera vez, canta el gallo por segunda vez y Pedro rompe a llorar recordando sus palabras.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 30), 'Lucas', 'Lc 22:54-62', 'Al tercer rechazo, el SeÃ±or se vuelve y mira a Pedro con compasiÃ³n; Pedro recuerda el anuncio y llora.'),
+((SELECT id FROM eventos WHERE orden_cronologico = 30), 'Juan', 'Jn 18:15-27', 'Junto al fuego de brasas en el patio, Pedro niega ser discÃ­pulo de JesÃºs mientras lo interrogan dentro.'),
+-- #34 ReconciliaciÃ³n con Pedro
+((SELECT id FROM eventos WHERE orden_cronologico = 34), 'Juan', 'Jn 21:1-19', 'Tras una pesca milagrosa y compartir pan y pescado en la orilla, JesÃºs rehabilita a Pedro preguntÃ¡ndole tres veces: "SimÃ³n, Â¿me amas?".');
+
+-- 5. Agregar nuevos personajes y testigos
+INSERT INTO personajes (nombre, rol_o_grupo) VALUES
+('Sabios de Oriente (Magos)', 'Buscadores / Testigos'),
+('Los Doce ApÃ³stoles', 'Comunidad ApostÃ³lica'),
+('NiÃ±os de Judea', 'Testigos / Bendecidos'),
+('Ciego de Nacimiento', 'Beneficiario de milagro'),
+('Zaqueo', 'Recaudador / Transformado');
+
+-- 6. Vincular testigos con las historias nuevas
+INSERT INTO evento_personaje (evento_id, personaje_id, tipo_participacion) VALUES
+((SELECT id FROM eventos WHERE orden_cronologico = 4), (SELECT id FROM personajes WHERE nombre = 'Sabios de Oriente (Magos)' LIMIT 1), 'Adoradores'),
+((SELECT id FROM eventos WHERE orden_cronologico = 4), (SELECT id FROM personajes WHERE nombre = 'MarÃ­a (Madre de JesÃºs)' LIMIT 1), 'Madre'),
+((SELECT id FROM eventos WHERE orden_cronologico = 4), (SELECT id FROM personajes WHERE nombre = 'JosÃ© de Nazaret' LIMIT 1), 'Protector'),
+((SELECT id FROM eventos WHERE orden_cronologico = 10), (SELECT id FROM personajes WHERE nombre = 'Los Doce ApÃ³stoles' LIMIT 1), 'Elegidos'),
+((SELECT id FROM eventos WHERE orden_cronologico = 10), (SELECT id FROM personajes WHERE nombre = 'SimÃ³n Pedro' LIMIT 1), 'ApÃ³stol'),
+((SELECT id FROM eventos WHERE orden_cronologico = 21), (SELECT id FROM personajes WHERE nombre = 'NiÃ±os de Judea' LIMIT 1), 'Bendecidos'),
+((SELECT id FROM eventos WHERE orden_cronologico = 21), (SELECT id FROM personajes WHERE nombre = 'Los Doce ApÃ³stoles' LIMIT 1), 'Testigos'),
+((SELECT id FROM eventos WHERE orden_cronologico = 22), (SELECT id FROM personajes WHERE nombre = 'Multitudes' LIMIT 1), 'Testigos'),
+((SELECT id FROM eventos WHERE orden_cronologico = 23), (SELECT id FROM personajes WHERE nombre = 'Ciego de Nacimiento' LIMIT 1), 'Sanado / Testigo'),
+((SELECT id FROM eventos WHERE orden_cronologico = 24), (SELECT id FROM personajes WHERE nombre = 'Zaqueo' LIMIT 1), 'AnfitriÃ³n / Transformado'),
+((SELECT id FROM eventos WHERE orden_cronologico = 30), (SELECT id FROM personajes WHERE nombre = 'SimÃ³n Pedro' LIMIT 1), 'Protagonista'),
+((SELECT id FROM eventos WHERE orden_cronologico = 34), (SELECT id FROM personajes WHERE nombre = 'SimÃ³n Pedro' LIMIT 1), 'Reconciliado'),
+((SELECT id FROM eventos WHERE orden_cronologico = 34), (SELECT id FROM personajes WHERE nombre = 'Juan Evangelista' LIMIT 1), 'Testigo');
+
+COMMIT;
 
 ==================== ARCHIVO: database\20_historias_seed.sql ====================
 BEGIN;
@@ -680,7 +800,7 @@ export const appConfig: ApplicationConfig = {
   background: #1e293b;
   padding: 1rem;
   border-radius: 12px;
-  margin-bottom: 2rem;
+  margin-bottom: 1rem;
 }
 
 .panel-filtros input,
@@ -707,10 +827,25 @@ export const appConfig: ApplicationConfig = {
   background: #475569;
 }
 
+.barra-estado {
+  background: #1e293b99;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 0.65rem 1rem;
+  margin-bottom: 1.75rem;
+  font-size: 0.9rem;
+  color: #cbd5e1;
+  text-align: center;
+}
+
+.barra-estado strong {
+  color: #fbbf24;
+}
+
 .timeline {
   border-left: 3px solid #fbbf24;
-  padding-left: 1.5rem;
-  margin-left: 1rem;
+  padding-left: 1.75rem;
+  margin-left: 1.2rem;
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
@@ -733,47 +868,107 @@ export const appConfig: ApplicationConfig = {
 
 .badge-orden {
   position: absolute;
-  left: -2.45rem;
-  top: 1.2rem;
+  left: -2.85rem;
+  top: 1.15rem;
   background: #fbbf24;
   color: #0f172a;
-  font-weight: bold;
-  width: 28px;
-  height: 28px;
+  font-weight: 800;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
+  box-shadow: 0 0 0 4px #0f172a;
 }
 
-.evento-meta {
+.evento-meta, .modal-tags {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.6rem;
 }
 
 .tag {
   font-size: 0.78rem;
-  padding: 0.2rem 0.6rem;
+  padding: 0.22rem 0.65rem;
   border-radius: 999px;
   background: #334155;
+  font-weight: 500;
+}
+
+.tag.progreso {
+  background: #0f172a;
+  color: #fbbf24;
+  border: 1px solid #fbbf2466;
+  font-weight: 700;
 }
 
 .tag.etapa {
   background: #1d4ed8;
+  color: #eff6ff;
+}
+
+/* Insignias de color por tipo de historia */
+.tag.tipo {
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.tipo-milagro {
+  background: #065f46;
+  color: #6ee7b7;
+  border-color: #10b98166;
+}
+
+.tipo-ensenanza {
+  background: #1e3a8a;
+  color: #93c5fd;
+  border-color: #3b82f666;
+}
+
+.tipo-misericordia {
+  background: #831843;
+  color: #f9a8d4;
+  border-color: #ec489966;
+}
+
+.tipo-pasion {
+  background: #7f1d1d;
+  color: #fca5a5;
+  border-color: #ef444466;
+}
+
+.tipo-gloria {
+  background: #78350f;
+  color: #fde68a;
+  border-color: #f59e0b66;
+}
+
+.tipo-encarnacion {
+  background: #4c1d95;
+  color: #ddd6fe;
+  border-color: #8b5cf666;
+}
+
+.tipo-general {
+  background: #0f766e;
+  color: #99f6e4;
+  border-color: #14b8a666;
 }
 
 .evento-card h2 {
-  margin: 0.3rem 0 0.6rem;
+  margin: 0.35rem 0 0.6rem;
   color: #f1f5f9;
+  font-size: 1.35rem;
 }
 
 .resumen-teo {
   color: #cbd5e1;
   font-size: 0.95rem;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .evangelios-pills {
@@ -840,6 +1035,7 @@ export const appConfig: ApplicationConfig = {
   border-left: 4px solid #fbbf24;
   border-radius: 6px;
   margin: 1rem 0 1.5rem;
+  line-height: 1.55;
 }
 
 .grid-evangelios {
@@ -928,21 +1124,34 @@ export const appConfig: ApplicationConfig = {
     <button class="btn-limpiar" (click)="limpiarFiltros()">Limpiar</button>
   </section>
 
+  <!-- Barra de progreso / contador de lectura -->
+  <div class="barra-estado" *ngIf="!cargando && eventos.length > 0">
+    <span>ðŸ“š Mostrando <strong>{{ eventos.length }}</strong> historias en orden cronolÃ³gico (haz clic en cualquiera para comparar los 4 Evangelios)</span>
+  </div>
+
   <!-- LÃ­nea de Tiempo -->
   <main class="timeline" *ngIf="!cargando; else cargandoTpl">
     <div *ngIf="eventos.length === 0" class="sin-resultados">
       No se encontraron eventos con esos filtros.
     </div>
 
-    <article class="evento-card" *ngFor="let ev of eventos" (click)="seleccionarEvento(ev)">
-      <div class="badge-orden">#{{ ev.orden_cronologico }}</div>
+    <article class="evento-card" *ngFor="let ev of eventos; let i = index" (click)="seleccionarEvento(ev)">
+      <div class="badge-orden" [title]="'Orden cronolÃ³gico #' + ev.orden_cronologico">
+        {{ ev.orden_cronologico }}
+      </div>
+
       <div class="evento-meta">
+        <span class="tag progreso">Historia {{ i + 1 }} de {{ eventos.length }}</span>
+        <span class="tag tipo" [ngClass]="obtenerClaseTipo(ev.tipo_evento)">
+          {{ obtenerIconoTipo(ev.tipo_evento) }} {{ ev.tipo_evento }}
+        </span>
         <span class="tag etapa">{{ ev.etapa_ministerio }}</span>
         <span class="tag fecha">{{ ev.fecha_aproximada }}</span>
         <span class="tag lugar">ðŸ“ {{ ev.nombre_lugar }} ({{ ev.region }})</span>
       </div>
-      <h2>{{ ev.titulo }}</h2>
-      <p class="resumen-teo"><strong>Enfoque CristolÃ³gico:</strong> {{ ev.resumen_cristologico }}</p>
+
+      <h2>{{ ev.orden_cronologico }}. {{ ev.titulo }}</h2>
+      <p class="resumen-teo"><strong>Â¿QuÃ© ocurriÃ³ y quÃ© significa?:</strong> {{ ev.resumen_cristologico }}</p>
 
       <div class="evangelios-pills">
         <span
@@ -964,8 +1173,16 @@ export const appConfig: ApplicationConfig = {
   <div class="modal-fondo" *ngIf="eventoSeleccionado" (click)="cerrarModal()">
     <div class="modal-contenido" (click)="$event.stopPropagation()">
       <button class="btn-cerrar" (click)="cerrarModal()">âœ•</button>
-      <span class="tag etapa">{{ eventoSeleccionado.etapa_ministerio }} â€¢ {{ eventoSeleccionado.fecha_aproximada }}</span>
-      <h2>{{ eventoSeleccionado.titulo }}</h2>
+
+      <div class="modal-tags">
+        <span class="tag progreso">Historia #{{ eventoSeleccionado.orden_cronologico }}</span>
+        <span class="tag tipo" [ngClass]="obtenerClaseTipo(eventoSeleccionado.tipo_evento)">
+          {{ obtenerIconoTipo(eventoSeleccionado.tipo_evento) }} {{ eventoSeleccionado.tipo_evento }}
+        </span>
+        <span class="tag etapa">{{ eventoSeleccionado.etapa_ministerio }} â€¢ {{ eventoSeleccionado.fecha_aproximada }}</span>
+      </div>
+
+      <h2>{{ eventoSeleccionado.orden_cronologico }}. {{ eventoSeleccionado.titulo }}</h2>
       <p class="modal-teo">{{ eventoSeleccionado.resumen_cristologico }}</p>
 
       <h3>ðŸ“– ArmonÃ­a de los Cuatro Evangelios</h3>
@@ -1026,7 +1243,7 @@ describe('App', () => {
 
 
 ==================== ARCHIVO: frontend\src\app\app.ts ====================
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CristologiaService, EventoCristologico, OpcionesFiltro, Pasaje } from './cristologia.service';
@@ -1040,11 +1257,13 @@ import { CristologiaService, EventoCristologico, OpcionesFiltro, Pasaje } from '
 })
 export class App implements OnInit {
   private cristologiaService = inject(CristologiaService);
+  private cdr = inject(ChangeDetectorRef);
 
   eventos: EventoCristologico[] = [];
   opcionesFiltro: OpcionesFiltro = { etapas: [], regiones: [], personajes: [] };
   eventoSeleccionado: EventoCristologico | null = null;
   cargando = true;
+  errorConexion = false;
 
   // Filtros activos
   filtroEtapa = '';
@@ -1061,13 +1280,20 @@ export class App implements OnInit {
 
   cargarFiltros(): void {
     this.cristologiaService.getFiltros().subscribe({
-      next: (data) => (this.opcionesFiltro = data),
-      error: (err) => console.error('Error cargando filtros:', err)
+      next: (data) => {
+        this.opcionesFiltro = data;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Error cargando filtros:', err);
+        this.cdr.detectChanges();
+      }
     });
   }
 
   cargarEventos(): void {
     this.cargando = true;
+    this.errorConexion = false;
     this.cristologiaService.getEventos({
       etapa: this.filtroEtapa,
       region: this.filtroRegion,
@@ -1077,10 +1303,13 @@ export class App implements OnInit {
       next: (data) => {
         this.eventos = data;
         this.cargando = false;
+        this.cdr.detectChanges();
       },
       error: (err) => {
         console.error('Error cargando eventos:', err);
         this.cargando = false;
+        this.errorConexion = true;
+        this.cdr.detectChanges();
       }
     });
   }
@@ -1103,6 +1332,28 @@ export class App implements OnInit {
 
   obtenerPasajePorEvangelista(evento: EventoCristologico, evangelista: string): Pasaje | undefined {
     return evento.pasajes.find(p => p.evangelista === evangelista);
+  }
+
+  obtenerClaseTipo(tipo: string): string {
+    const t = (tipo || '').toLowerCase();
+    if (t.includes('milagro')) return 'tipo-milagro';
+    if (t.includes('enseÃ±anza') || t.includes('sabidurÃ­a')) return 'tipo-ensenanza';
+    if (t.includes('misericordia')) return 'tipo-misericordia';
+    if (t.includes('pasiÃ³n') || t.includes('sacrificio')) return 'tipo-pasion';
+    if (t.includes('resurrecciÃ³n') || t.includes('glorificaciÃ³n') || t.includes('teofanÃ­a')) return 'tipo-gloria';
+    if (t.includes('encarnaciÃ³n') || t.includes('profecÃ­a')) return 'tipo-encarnacion';
+    return 'tipo-general';
+  }
+
+  obtenerIconoTipo(tipo: string): string {
+    const t = (tipo || '').toLowerCase();
+    if (t.includes('milagro')) return 'âœ¨';
+    if (t.includes('enseÃ±anza') || t.includes('sabidurÃ­a')) return 'ðŸ“œ';
+    if (t.includes('misericordia')) return 'â¤ï¸';
+    if (t.includes('pasiÃ³n') || t.includes('sacrificio')) return 'âœï¸';
+    if (t.includes('resurrecciÃ³n') || t.includes('glorificaciÃ³n') || t.includes('teofanÃ­a')) return 'ðŸŒ…';
+    if (t.includes('encarnaciÃ³n') || t.includes('profecÃ­a')) return 'â­';
+    return 'ðŸ“–';
   }
 }
 
