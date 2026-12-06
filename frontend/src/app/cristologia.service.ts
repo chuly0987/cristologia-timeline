@@ -42,7 +42,7 @@ export interface OpcionesFiltro {
 })
 export class CristologiaService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:3000/api';
+  private apiUrl = 'https://cristologia-timeline.onrender.com/api';
 
   getEventos(filtros?: { etapa?: string; region?: string; personaje?: string; busqueda?: string }): Observable<EventoCristologico[]> {
     let params = new HttpParams();
